@@ -45,6 +45,9 @@ async function connect(origin) {
 }
 
 await assert.rejects(connect("https://unlisted.invalid"), /403/);
+await assert.rejects(connect("moz-extension://not-a-uuid"), /403/);
+const firefox = await connect("moz-extension://2b83faf4-40af-4e98-a9aa-e63c93821add");
+firefox.close();
 const chrome = await connect("chrome-extension://lbmckljnginagfabglpfdepofoglfdkj");
 const sail = await connect("https://bilisail.invalid");
 const pai = await connect("https://bilipai.invalid");
@@ -130,7 +133,7 @@ try {
   reconnect.send("video:share", { memberToken: third.memberToken,
     video: { url: pgc, videoId: "ep367149", title: "Episode" } });
   await chrome.take("room:state", (p) => p.sharedVideo?.url === pgc);
-  console.log("Origin policy, peers, invite validation, P2, cid keys, seek, pause, rate, clock, version gating, relay age, reconnect and episode passed.");
+  console.log("Origin policy, Firefox extension origin, peers, invite validation, P2, cid keys, seek, pause, rate, clock, version gating, relay age, reconnect and episode passed.");
 } finally {
   for (const client of [chrome, sail, pai, legacy, future, reconnect]) client?.close();
 }

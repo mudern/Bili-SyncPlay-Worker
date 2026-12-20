@@ -87,6 +87,24 @@ pub fn valid_code(code: &str) -> bool {
             .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
 }
 
+/// Firefox assigns each extension install a bare `moz-extension://<uuid>`
+/// origin. Like the reference server, accept any well-formed UUID origin in
+/// addition to the static allowlist (the real authorization boundary is the
+/// room and member tokens).
+pub fn is_firefox_extension_origin(origin: &str) -> bool {
+    let Some(host) = origin.strip_prefix("moz-extension://") else {
+        return false;
+    };
+    let bytes = host.as_bytes();
+    if bytes.len() != 36 {
+        return false;
+    }
+    bytes.iter().enumerate().all(|(index, byte)| match index {
+        8 | 13 | 18 | 23 => *byte == b'-',
+        _ => matches!(byte, b'0'..=b'9' | b'a'..=b'f'),
+    })
+}
+
 fn token_matches(expected: &str, token: Option<&str>) -> bool {
     token.is_some_and(|value| bool::from(expected.as_bytes().ct_eq(value.as_bytes())))
 }
@@ -1004,5 +1022,21 @@ mod tests {
             after_leave["payload"]["memberId"],
             created["payload"]["memberId"]
         );
+    }
+    #[test]
+    fn accepts_bare_firefox_extension_origins() {
+        assert!(is_firefox_extension_origin(
+            "moz-extension://2b83faf4-40af-4e98-a9aa-e63c93821add"
+        ));
+        assert!(!is_firefox_extension_origin(
+            "moz-extension://2b83faf4-40af-4e98-a9aa-e63c93821add/"
+        ));
+        assert!(!is_firefox_extension_origin("moz-extension://not-a-uuid"));
+        assert!(!is_firefox_extension_origin(
+            "moz-extension://2B83FAF4-40AF-4E98-A9AA-E63C93821ADD"
+        ));
+        assert!(!is_firefox_extension_origin(
+            "https://2b83faf4-40af-4e98-a9aa-e63c93821add"
+        ));
     }
 }

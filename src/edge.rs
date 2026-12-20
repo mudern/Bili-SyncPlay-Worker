@@ -1,7 +1,7 @@
 use crate::room::{
     ANNOUNCEMENT_PROTOCOL_VERSION, Connection, MEMBER_DELTA_PROTOCOL_VERSION,
-    RELAY_ELAPSED_PROTOCOL_VERSION, Room, VERSION, error, frame, new_code, protocol_version,
-    valid_code,
+    RELAY_ELAPSED_PROTOCOL_VERSION, Room, VERSION, error, frame, is_firefox_extension_origin,
+    new_code, protocol_version, valid_code,
 };
 use futures::{future::join_all, lock::Mutex};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -30,6 +30,9 @@ fn response_error(code: &str) -> Result<Response> {
 }
 
 fn origin_allowed(env: &Env, origin: &str) -> bool {
+    if is_firefox_extension_origin(origin) {
+        return true;
+    }
     env.var("ALLOWED_ORIGINS").ok().is_some_and(|allowed| {
         allowed
             .to_string()
