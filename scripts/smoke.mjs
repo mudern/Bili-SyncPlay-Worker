@@ -134,3 +134,4 @@ try {
 } finally {
   for (const client of [chrome, sail, pai, legacy, future, reconnect]) client?.close();
 }
+process.exit(0);
