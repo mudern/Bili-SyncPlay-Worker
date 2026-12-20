@@ -59,9 +59,38 @@ async fn request<T: Serialize, R: DeserializeOwned>(
     response.json().await
 }
 
+fn connection_check_response(env: &Env, origin: Option<&str>, method: Method) -> Result<Response> {
+    let allowed = origin.is_some_and(|origin| origin_allowed(env, origin));
+    let mut response = if method == Method::Options {
+        Response::empty()?.with_status(204)
+    } else if method == Method::Get {
+        Response::from_json(&json!({"ok":true,"data":{"websocketAllowed":allowed}}))?
+    } else {
+        Response::from_json(&json!({
+            "ok":false,
+            "error":{"code":"method_not_allowed","message":"Method not allowed."}
+        }))?
+        .with_status(405)
+    };
+    let headers = response.headers_mut();
+    headers.set("Content-Type", "application/json; charset=utf-8")?;
+    headers.set("Cache-Control", "no-store")?;
+    headers.set("Vary", "origin")?;
+    if allowed && let Some(origin) = origin {
+        headers.set("Access-Control-Allow-Origin", origin)?;
+        headers.set("Access-Control-Allow-Methods", "GET, OPTIONS")?;
+        headers.set("Access-Control-Allow-Headers", "content-type")?;
+    }
+    Ok(response)
+}
+
 #[event(fetch)]
 async fn fetch(req: Request, env: Env, _: Context) -> Result<Response> {
     let path = req.path();
+    if path == "/api/connection-check" {
+        let origin = req.headers().get("Origin")?;
+        return connection_check_response(&env, origin.as_deref(), req.method());
+    }
     if req.method() == Method::Get
         && matches!(path.as_str(), "/" | "/health" | "/healthz" | "/readyz")
         && req.headers().get("Upgrade")?.is_none()
@@ -80,12 +109,16 @@ async fn fetch(req: Request, env: Env, _: Context) -> Result<Response> {
     {
         return Response::error("Expected WebSocket", 426);
     }
-    if !req
-        .headers()
-        .get("Origin")?
-        .is_some_and(|origin| origin_allowed(&env, &origin))
-    {
-        return Response::error("Origin not allowed", 403);
+    match req.headers().get("Origin")? {
+        Some(origin) if origin_allowed(&env, &origin) => {}
+        Some(origin) => {
+            console_warn!("websocket origin rejected: {}", origin);
+            return Response::error("Origin not allowed", 403);
+        }
+        None => {
+            console_warn!("websocket origin missing");
+            return Response::error("Origin not allowed", 403);
+        }
     }
     let ip = req
         .headers()

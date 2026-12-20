@@ -7,6 +7,7 @@ A Cloudflare Workers implementation of the [Bili-SyncPlay](https://github.com/sk
 - The public Worker only accepts WebSocket upgrade requests at `GET /` and requires the `Origin` header to be in the `ALLOWED_ORIGINS` allowlist.
 - `GET /`, `/health`, `/healthz`, and `/readyz` return a health check with the current protocol version:
   `{"ok":true,"service":"bili-syncplay-worker","protocolVersion":6}`.
+- `GET /api/connection-check` reports whether the caller's `Origin` is allowed to open a WebSocket (`{"ok":true,"data":{"websocketAllowed":true}}`), with CORS headers only for allowed origins. Clients use this to distinguish an origin rejection from an unreachable server.
 - `Gateway` Durable Object: groups connections by peer IP (`CF-Connecting-IP`), enforces per-connection and message rate limits, and delivers room broadcasts to the matching WebSockets.
 - `RoomObject` Durable Object: named by the 6-character room code; persists members, the shared video, playback state, sequence numbers, and expiry.
 - Configuration lives in `cloudflare.config.ts`. Set `worker.domains` and `ALLOWED_ORIGINS` for your own deployment; the checked-in file contains example defaults.

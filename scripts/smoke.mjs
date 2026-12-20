@@ -3,6 +3,22 @@ import { once } from "node:events";
 import WebSocket from "ws";
 
 const endpoint = process.argv[2] ?? "ws://localhost:5173/";
+const httpEndpoint = endpoint.replace(/^ws/, "http");
+const health = await (await fetch(new URL("/health", httpEndpoint))).json();
+assert.equal(health.ok, true);
+assert.equal(health.protocolVersion, 6);
+const allowedCheck = await (
+  await fetch(new URL("/api/connection-check", httpEndpoint), {
+    headers: { Origin: "https://bilisail.invalid" },
+  })
+).json();
+assert.equal(allowedCheck.data.websocketAllowed, true);
+const deniedCheck = await (
+  await fetch(new URL("/api/connection-check", httpEndpoint), {
+    headers: { Origin: "https://unlisted.invalid" },
+  })
+).json();
+assert.equal(deniedCheck.data.websocketAllowed, false);
 const timeout = AbortSignal.timeout(30_000);
 
 async function connect(origin) {
